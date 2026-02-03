@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Torneo 4.0 · Todos contra Todos (7 parejas)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+
+<body class="min-h-screen bg-gradient-to-br from-emerald-950 via-slate-900 to-slate-950 text-slate-100">
+<div class="max-w-7xl mx-auto p-6">
+
+  <header class="mb-6">
+    <h1 class="text-4xl font-extrabold">🎾 Torneo 4.0</h1>
+    <p class="text-slate-300 mt-1">Todos contra todos · 7 parejas (1 queda libre por fecha)</p>
+  </header>
+
+  <main class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+    <!-- FIXTURE -->
+    <section class="bg-emerald-950/40 border border-emerald-900 rounded-2xl p-4">
+      <h2 class="text-xl font-bold mb-2">2 · PARTIDOS — TODOS CONTRA TODOS</h2>
+      <p class="text-xs text-slate-300 mb-4">Ingresa games ganados · una pareja queda libre por fecha</p>
+      <div id="fixture" class="space-y-4"></div>
+    </section>
+
+    <!-- RANKING -->
+    <section class="bg-emerald-950/40 border border-emerald-900 rounded-2xl p-4">
+      <div class="flex items-center justify-between mb-3">
+        <h2 class="text-xl font-bold">3 · CLASIFICACIÓN</h2>
+        <button onclick="resetAll()" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-sm font-semibold">
+          Recalcular todo
+        </button>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-sm">
+          <thead class="border-b border-emerald-900 text-slate-300">
+            <tr>
+              <th class="py-2 text-left">#</th>
+              <th class="py-2 text-left">Pareja</th>
+              <th class="py-2 text-center">PJ</th>
+              <th class="py-2 text-center">PG</th>
+              <th class="py-2 text-center">PP</th>
+              <th class="py-2 text-center">GF</th>
+              <th class="py-2 text-center">GC</th>
+              <th class="py-2 text-center">DIF</th>
+              <th class="py-2 text-center">PTS</th>
+            </tr>
+          </thead>
+          <tbody id="ranking" class="divide-y divide-emerald-900"></tbody>
+        </table>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<script>
+const PTS_WIN = 2;
+
+// ===== PAREJAS (7) =====
+const parejas = [
+  "Juan Carlos – Ricardo",
+  "Jano – Alex",
+  "Ale – Esteban",
+  "Micha – Pipe",
+  "Gonza – Cristian",
+  "Abraham – Manuel",
+  "Juan O – Cristian"
+];
+
+// ===== FIXTURE 7 PAREJAS (ROUND ROBIN CON BYE) =====
+// Cada fecha: 3 partidos + 1 libre
+const fechas = [
+  {
+    libre: "Juan O – Cristian",
+    partidos: [
+      ["Juan Carlos – Ricardo","Jano – Alex"],
+      ["Ale – Esteban","Micha – Pipe"],
+      ["Gonza – Cristian","Abraham – Manuel"]
+    ]
+  },
+  {
+    libre: "Abraham – Manuel",
+    partidos: [
+      ["Juan O – Cristian","Juan Carlos – Ricardo"],
+      ["Jano – Alex","Ale – Esteban"],
+      ["Micha – Pipe","Gonza – Cristian"]
+    ]
+  },
+  {
+    libre: "Gonza – Cristian",
+    partidos: [
+      ["Abraham – Manuel","Juan O – Cristian"],
+      ["Juan Carlos – Ricardo","Ale – Esteban"],
+      ["Jano – Alex","Micha – Pipe"]
+    ]
+  },
+  {
+    libre: "Micha – Pipe",
+    partidos: [
+      ["Gonza – Cristian","Juan O – Cristian"],
+      ["Abraham – Manuel","Juan Carlos – Ricardo"],
+      ["Ale – Esteban","Jano – Alex"]
+    ]
+  },
+  {
+    libre: "Ale – Esteban",
+    partidos: [
+      ["Micha – Pipe","Juan O – Cristian"],
+      ["Gonza – Cristian","Juan Carlos – Ricardo"],
+      ["Abraham – Manuel","Jano – Alex"]
+    ]
+  },
+  {
+    libre: "Jano – Alex",
+    partidos: [
+      ["Ale – Esteban","Juan O – Cristian"],
+      ["Micha – Pipe","Juan Carlos – Ricardo"],
+      ["Gonza – Cristian","Abraham – Manuel"]
+    ]
+  },
+  {
+    libre: "Juan Carlos – Ricardo",
+    partidos: [
+      ["Jano – Alex","Juan O – Cristian"],
+      ["Ale – Esteban","Abraham – Manuel"],
+      ["Micha – Pipe","Gonza – Cristian"]
+    ]
+  }
+];
+
+let state = JSON.parse(localStorage.getItem("torneo4_rr_7")) || {};
+
+function save(){ localStorage.setItem("torneo4_rr_7", JSON.stringify(state)); renderRanking(); }
+
+function renderFixture(){
+  const f = document.getElementById("fixture");
+  f.innerHTML = "";
+  fechas.forEach((fecha, fi)=>{
+    const card = document.createElement("div");
+    card.className = "border border-emerald-900 rounded-xl overflow-hidden";
+    card.innerHTML = `<div class="bg-emerald-900/60 px-3 py-2 font-bold">Fecha ${fi+1} · Libre: <span class="text-emerald-300">${fecha.libre}</span></div>`;
+    fecha.partidos.forEach((p, pi)=>{
+      const k = `f${fi}p${pi}`;
+      const r = state[k] || {a:"",b:""};
+      card.innerHTML += `
+        <div class="flex items-center gap-3 px-3 py-2 border-t border-emerald-900 text-sm">
+          <span class="w-52 font-semibold">${p[0]}</span>
+          <input type="number" min="0" class="w-12 text-center bg-slate-950 border border-emerald-900 rounded"
+            value="${r.a}" oninput="setRes('${k}','a',this.value)">
+          <span class="text-slate-400">-</span>
+          <input type="number" min="0" class="w-12 text-center bg-slate-950 border border-emerald-900 rounded"
+            value="${r.b}" oninput="setRes('${k}','b',this.value)">
+          <span class="w-52 font-semibold text-right">${p[1]}</span>
+        </div>`;
+    });
+    f.appendChild(card);
+  });
+}
+
+function setRes(k, s, v){ state[k] = state[k] || {a:"",b:""}; state[k][s]=v; save(); }
+
+function renderRanking(){
+  const t = {};
+  parejas.forEach(p=> t[p]={PJ:0,PG:0,PP:0,GF:0,GC:0,PTS:0});
+  fechas.forEach((fecha,fi)=>{
+    fecha.partidos.forEach((p,pi)=>{
+      const r = state[`f${fi}p${pi}`];
+      if(!r || r.a==="" || r.b==="") return;
+      const a=Number(r.a), b=Number(r.b);
+      t[p[0]].PJ++; t[p[1]].PJ++;
+      t[p[0]].GF+=a; t[p[0]].GC+=b;
+      t[p[1]].GF+=b; t[p[1]].GC+=a;
+      if(a>b){ t[p[0]].PG++; t[p[1]].PP++; t[p[0]].PTS+=PTS_WIN; }
+      else if(b>a){ t[p[1]].PG++; t[p[0]].PP++; t[p[1]].PTS+=PTS_WIN; }
+    });
+  });
+  const arr = Object.entries(t).sort((x,y)=> (y[1].PTS-x[1].PTS)||(y[1].PG-x[1].PG)||((y[1].GF-y[1].GC)-(x[1].GF-x[1].GC)));
+  const body=document.getElementById("ranking"); body.innerHTML="";
+  arr.forEach((e,i)=>{
+    const d = e[1].GF-e[1].GC;
+    body.innerHTML+=`
+      <tr>
+        <td class="py-2">${i+1}</td>
+        <td class="py-2 font-semibold">${e[0]}</td>
+        <td class="py-2 text-center">${e[1].PJ}</td>
+        <td class="py-2 text-center">${e[1].PG}</td>
+        <td class="py-2 text-center">${e[1].PP}</td>
+        <td class="py-2 text-center">${e[1].GF}</td>
+        <td class="py-2 text-center">${e[1].GC}</td>
+        <td class="py-2 text-center">${d}</td>
+        <td class="py-2 text-center font-bold text-emerald-400">${e[1].PTS}</td>
+      </tr>`;
+  });
+}
+
+function resetAll(){ if(confirm("¿Reiniciar todos los resultados?")){ state={}; save(); renderFixture(); } }
+
+renderFixture(); renderRanking();
+</script>
+</body>
+</html>
